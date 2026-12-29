@@ -1,4 +1,4 @@
-name: Sber Jazz Release
+name: Atomic Wallet Release
 
 on:
   workflow_dispatch:
@@ -14,24 +14,28 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Resolve latest Sber Jazz version
+      - name: Resolve latest Atomic Wallet version and download URL
         id: version
         run: |
-          USER_AGENT='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/92.0.4515.159 Safari/537.36'
-          LOC='https://salutejazz.ru/calls'
-          PAGE="$(curl -fsSL --user-agent "$USER_AGENT" "$LOC")" || {
-            echo "Fetching ${LOC} failed" >&2
+          SOURCE_URL="https://releases.atomicwallet.io/download/latest-ubuntu.txt"
+          DL="$(curl -fsSL "$SOURCE_URL" | tr -d '\r\n ')" || {
+            echo "Fetching ${SOURCE_URL} failed" >&2
             exit 1
           }
-          LATEST_VERSION="$(printf '%s' "$PAGE" | grep -oP 'v\K[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)" || true
+          LATEST_VERSION="$(curl -fsSL "$SOURCE_URL" | grep -oP '\K[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)" || true
+
           if [ -z "$LATEST_VERSION" ]; then
-            echo "Failed to resolve latest Sber Jazz version from ${LOC}" >&2
+            echo "Failed to resolve latest Atomic Wallet version from ${SOURCE_URL}" >&2
             exit 1
           fi
-          DL="https://dl.salutejazz.ru/desktop/latest/jazz.AppImage"
+          if [ -z "$DL" ]; then
+            echo "Failed to resolve Atomic Wallet download URL from ${SOURCE_URL}" >&2
+            exit 1
+          fi
+
           echo "version=${LATEST_VERSION}" >> "$GITHUB_OUTPUT"
           echo "dl=${DL}" >> "$GITHUB_OUTPUT"
-          echo "Detected Sber Jazz version: ${LATEST_VERSION}"
+          echo "Detected Atomic Wallet version: ${LATEST_VERSION}"
           echo "Download URL: ${DL}"
 
       - name: Check if release already exists
@@ -71,13 +75,13 @@ jobs:
           echo "dl_size=${dl_size}" >> "$GITHUB_OUTPUT"
           echo "HTTP ${http_code}, Content-Type: ${content_type}, Size: ${dl_size}"
 
-      - name: Download Sber Jazz AppImage
+      - name: Download Atomic Wallet AppImage
         if: steps.check-release.outputs.exists == 'false'
         env:
           VERSION: ${{ steps.version.outputs.version }}
           DL: ${{ steps.version.outputs.dl }}
         run: |
-          ASSET="SberJazz-${VERSION}-x86_64.AppImage"
+          ASSET="AtomicWallet-${VERSION}-x86_64.AppImage"
           curl -fL --retry 3 -o "$ASSET" "$DL"
           chmod +x "$ASSET"
           sha256sum "$ASSET" > "${ASSET}.sha256"
@@ -90,12 +94,12 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           DL_SIZE: ${{ steps.verify.outputs.dl_size }}
         run: |
-          ASSET="SberJazz-${VERSION}-x86_64.AppImage"
+          ASSET="AtomicWallet-${VERSION}-x86_64.AppImage"
           gh release create "v${VERSION}" "$ASSET" "${ASSET}.sha256" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Sber Jazz ${VERSION}" \
+            --title "Atomic Wallet ${VERSION}" \
             --notes "$(cat <<EOF
-          Automated release of Sber Jazz ${VERSION} for Linux (x86_64).
+          Automated release of Atomic Wallet ${VERSION} for Linux (x86_64).
 
           ## Downloads
           - \`${ASSET}\` (${DL_SIZE})
